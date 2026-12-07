@@ -181,13 +181,6 @@ service cloud.firestore {
       }
     }
 
-    // ── per-user private settings (e.g. the copilot's DeepSeek API key) ──────
-    // Only the signed-in user themselves can read or write their own doc.
-
-    match /userSettings/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
-    }
-
     // ── web addresses ───────────────────────────────────────────────────────
 
     match /slugs/{slug} {

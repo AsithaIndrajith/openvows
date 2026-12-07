@@ -6,6 +6,7 @@ import { useDoc } from "../../lib/hooks.js";
 import { ROLES } from "../../lib/defaults.js";
 import NotFound from "../NotFound.jsx";
 import Copilot from "../../components/Copilot.jsx";
+import { aiConfigured } from "../../lib/config.js";
 import Overview from "./Overview.jsx";
 import Website from "./Website.jsx";
 import Events from "./Events.jsx";
@@ -130,7 +131,7 @@ export default function PlannerLayout() {
             <Route path="*" element={<NotFound />} />
           </Routes>
         </main>
-        <Copilot key={wid} />
+        {aiConfigured && <Copilot key={wid} />}
       </div>
     </PlannerCtx.Provider>
   );

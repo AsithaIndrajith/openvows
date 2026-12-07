@@ -1,9 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Field, Icon, IconButton } from "./ui.jsx";
+import { Button, Icon, IconButton } from "./ui.jsx";
 import { useApp, usePlanner } from "../lib/context.js";
-import { useDoc } from "../lib/hooks.js";
 import { runTurn } from "../lib/copilot/agent.js";
-import { DEFAULT_SETTINGS, EFFORTS, MODELS } from "../lib/copilot/deepseek.js";
 import { systemPrompt } from "../lib/copilot/prompt.js";
 import { toolsFor } from "../lib/copilot/tools.js";
 
@@ -69,10 +67,6 @@ export default function Copilot() {
   const { backend, user } = useApp();
   const { wid, wedding, site, role } = usePlanner();
   const [open, setOpen] = useState(false);
-  const [settingsDoc, settingsLoading] = useDoc(`userSettings/${user.uid}`);
-  const settings = { ...DEFAULT_SETTINGS, ...(settingsDoc || {}) };
-  const hasKey = !!settings.deepseekKey;
-  const [showSettings, setShowSettings] = useState(false);
   const [chat, setChat] = useState(() => loadChat(wid, user.uid));
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -99,10 +93,6 @@ export default function Copilot() {
   const send = async (text) => {
     const userText = (text ?? input).trim();
     if (!userText || busy) return;
-    if (!hasKey) {
-      setShowSettings(true);
-      return;
-    }
     setInput("");
     setBusy(true);
     addItem({ id: `u${Date.now()}`, kind: "user", text: userText });
@@ -112,7 +102,6 @@ export default function Copilot() {
     const prior = chat.history;
     try {
       const { history, reply } = await runTurn({
-        settings: { apiKey: settings.deepseekKey, model: settings.model, effort: settings.effort },
         systemPrompt: systemPrompt({ user, wedding, site, role }),
         history: prior,
         userText,
@@ -179,113 +168,59 @@ export default function Copilot() {
         <strong><Icon name="wand" size={16} /> Copilot</strong>
         <span className="row-actions">
           {chat.items.length > 0 && !busy && <IconButton icon="plus" label="New chat" onClick={() => setChat({ history: [], items: [] })} />}
-          <IconButton icon="gear" label="Copilot settings" onClick={() => setShowSettings((s) => !s)} />
           <IconButton icon="x" label="Close copilot" onClick={() => setOpen(false)} />
         </span>
       </header>
 
-      {showSettings || (!hasKey && !settingsLoading) ? (
-        <CopilotSettings settings={settings} onDone={() => setShowSettings(false)} />
-      ) : (
-        <>
-          <div className="copilot-body">
-            {!chat.items.length && (
-              <div className="copilot-empty">
-                <p>Tell me what to do and I'll do it in the app for you — guests, RSVPs, events, website, seating, registry, checklist, budget and vendors.</p>
-                {role === "viewer" && <p className="muted small">You have view-only access, so I can look things up but not change them.</p>}
-                <div className="copilot-suggestions">
-                  {SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => send(s)}>{s}</button>)}
-                </div>
+        <div className="copilot-body">
+          {!chat.items.length && (
+            <div className="copilot-empty">
+              <p>Tell me what to do and I'll do it in the app for you — guests, RSVPs, events, website, seating, registry, checklist, budget and vendors.</p>
+              {role === "viewer" && <p className="muted small">You have view-only access, so I can look things up but not change them.</p>}
+              <div className="copilot-suggestions">
+                {SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => send(s)}>{s}</button>)}
               </div>
-            )}
-            {chat.items.map((it) =>
-              it.kind === "user" ? <div key={it.id} className="cp-msg cp-user">{it.text}</div>
-              : it.kind === "assistant" ? <div key={it.id} className="cp-msg cp-bot"><Rich text={it.text} /></div>
-              : it.kind === "action" ? (
-                <div key={it.id} className={`cp-action cp-${it.status}`} title={it.name}>
-                  <Icon name={it.status === "done" ? "check" : it.status === "running" ? "clock" : "x"} size={14} />
-                  <span>{it.status === "running" ? "Working…" : it.status === "declined" ? `Cancelled: ${it.label}` : it.label}</span>
-                </div>
-              )
-              : <div key={it.id} className={it.kind === "error" ? "cp-error" : "cp-note"} role={it.kind === "error" ? "alert" : undefined}>{it.text}</div>
-            )}
-            {pending && (
-              <div className="cp-confirm" role="alertdialog" aria-label="Confirm action">
-                <p><strong>Allow this?</strong> {pending.label}</p>
-                <div className="row-actions">
-                  <Button small variant="danger" onClick={() => answer(true)}>Yes, do it</Button>
-                  <Button small variant="ghost" onClick={() => answer(false)}>No</Button>
-                </div>
+            </div>
+          )}
+          {chat.items.map((it) =>
+            it.kind === "user" ? <div key={it.id} className="cp-msg cp-user">{it.text}</div>
+            : it.kind === "assistant" ? <div key={it.id} className="cp-msg cp-bot"><Rich text={it.text} /></div>
+            : it.kind === "action" ? (
+              <div key={it.id} className={`cp-action cp-${it.status}`} title={it.name}>
+                <Icon name={it.status === "done" ? "check" : it.status === "running" ? "clock" : "x"} size={14} />
+                <span>{it.status === "running" ? "Working…" : it.status === "declined" ? `Cancelled: ${it.label}` : it.label}</span>
               </div>
-            )}
-            {busy && !pending && <div className="cp-typing" aria-label="Copilot is working"><span /><span /><span /></div>}
-            <div ref={endRef} />
-          </div>
-          <form className="copilot-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
-            <textarea
-              rows={2}
-              value={input}
-              placeholder="e.g. Add my cousin Nimal Perera and his wife Dilini, invite them to everything"
-              aria-label="Message the copilot"
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  send();
-                }
-              }}
-            />
-            {busy ? <Button variant="ghost" onClick={stop}>Stop</Button> : <Button type="submit" icon="send" disabled={!input.trim()} aria-label="Send" />}
-          </form>
-        </>
-      )}
+            )
+            : <div key={it.id} className={it.kind === "error" ? "cp-error" : "cp-note"} role={it.kind === "error" ? "alert" : undefined}>{it.text}</div>
+          )}
+          {pending && (
+            <div className="cp-confirm" role="alertdialog" aria-label="Confirm action">
+              <p><strong>Allow this?</strong> {pending.label}</p>
+              <div className="row-actions">
+                <Button small variant="danger" onClick={() => answer(true)}>Yes, do it</Button>
+                <Button small variant="ghost" onClick={() => answer(false)}>No</Button>
+              </div>
+            </div>
+          )}
+          {busy && !pending && <div className="cp-typing" aria-label="Copilot is working"><span /><span /><span /></div>}
+          <div ref={endRef} />
+        </div>
+        <form className="copilot-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
+          <textarea
+            rows={2}
+            value={input}
+            placeholder="e.g. Add my cousin Nimal Perera and his wife Dilini, invite them to everything"
+            aria-label="Message the copilot"
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          {busy ? <Button variant="ghost" onClick={stop}>Stop</Button> : <Button type="submit" icon="send" disabled={!input.trim()} aria-label="Send" />}
+        </form>
     </section>
-  );
-}
-
-function CopilotSettings({ settings, onDone }) {
-  const { backend, user, run } = useApp();
-  const [key, setKey] = useState(settings.deepseekKey || "");
-  const [model, setModel] = useState(settings.model);
-  const [effort, setEffort] = useState(settings.effort);
-
-  const save = async (e) => {
-    e.preventDefault();
-    const ok = await run(async () => {
-      await backend.setDoc(`userSettings/${user.uid}`, { deepseekKey: key.trim(), model, effort, updatedAt: Date.now() });
-      return true;
-    }, "Copilot settings saved");
-    if (ok && key.trim()) onDone();
-  };
-
-  return (
-    <form className="copilot-settings" onSubmit={save}>
-      <h3>Connect DeepSeek</h3>
-      <p className="small">
-        The copilot uses your own DeepSeek API key. Get one at{" "}
-        <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">platform.deepseek.com</a>.
-      </p>
-      <Field label="API key">
-        <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-…" autoComplete="off" />
-      </Field>
-      <Field label="Model">
-        <select value={model} onChange={(e) => setModel(e.target.value)}>
-          {MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-        </select>
-      </Field>
-      <Field label="Thinking">
-        <select value={effort} onChange={(e) => setEffort(e.target.value)}>
-          {EFFORTS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-        </select>
-      </Field>
-      <p className="hint">
-        Your key is saved to your account and only you can read it. Requests go straight from your browser to DeepSeek; collaborators
-        use their own keys.
-      </p>
-      <div className="row-actions">
-        <Button type="submit">Save</Button>
-        {settings.deepseekKey && <Button variant="ghost" onClick={onDone}>Back to chat</Button>}
-      </div>
-    </form>
   );
 }

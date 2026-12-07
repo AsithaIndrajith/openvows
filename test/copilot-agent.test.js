@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { localBackend } from "../src/lib/backend.js";
 import { createWedding } from "../src/lib/api.js";
 import { runTurn } from "../src/lib/copilot/agent.js";
-import { DEEPSEEK_URL } from "../src/lib/copilot/deepseek.js";
 import { systemPrompt } from "../src/lib/copilot/prompt.js";
 import { TOOLS, toolsFor } from "../src/lib/copilot/tools.js";
 
@@ -15,11 +14,11 @@ beforeEach(async () => {
   ctx = { be, wid, user: alice, origin: "https://x" };
 });
 
-/** A fake DeepSeek that replays scripted replies and records requests. */
-function fakeDeepSeek(replies) {
+/** A fake AI service that replays scripted replies and records requests. */
+function fakeAi(replies) {
   const requests = [];
   const fetchImpl = async (url, init) => {
-    expect(url).toBe(DEEPSEEK_URL);
+    expect(url).toBe("https://ai.example/v1/chat/completions");
     expect(init.headers.Authorization).toBe("Bearer sk-test");
     requests.push(JSON.parse(init.body));
     const next = replies.shift();
@@ -30,23 +29,23 @@ function fakeDeepSeek(replies) {
 }
 
 const call = (id, name, args) => ({ id, type: "function", function: { name, arguments: typeof args === "string" ? args : JSON.stringify(args) } });
-const settings = { apiKey: "sk-test", model: "deepseek-flash", effort: "low" };
+const config = { apiKey: "sk-test", baseUrl: "https://ai.example/v1", model: "test-model", effort: "low" };
 
 describe("copilot agent loop", () => {
   it("runs tool calls, feeds results back and keeps reasoning_content", async () => {
-    const { fetchImpl, requests } = fakeDeepSeek([
+    const { fetchImpl, requests } = fakeAi([
       { content: "", reasoning_content: "need to add a guest", tool_calls: [call("c1", "add_households", { households: [{ guests: [{ firstName: "Tom", lastName: "Hart" }] }] })] },
       { content: "Added Tom Hart.", reasoning_content: "done" },
     ]);
     const steps = [];
     const { reply, history } = await runTurn({
-      settings, systemPrompt: "sys", userText: "add Tom Hart", tools: TOOLS, ctx, fetchImpl, onStep: (s) => steps.push(s),
+      config, systemPrompt: "sys", userText: "add Tom Hart", tools: TOOLS, ctx, fetchImpl, onStep: (s) => steps.push(s),
     });
     expect(reply).toBe("Added Tom Hart.");
     expect((await ctx.be.listColl(`weddings/${ctx.wid}/guests`)).map((g) => g.firstName)).toEqual(["Tom"]);
 
     // First request: system + user, all tools, the chosen model & effort.
-    expect(requests[0]).toMatchObject({ model: "deepseek-flash", reasoning_effort: "low", tool_choice: "auto", stream: false });
+    expect(requests[0]).toMatchObject({ model: "test-model", reasoning_effort: "low", tool_choice: "auto", stream: false });
     expect(requests[0].messages.map((m) => m.role)).toEqual(["system", "user"]);
     expect(requests[0].tools).toHaveLength(TOOLS.length);
     expect(requests[0].tools[0]).toMatchObject({ type: "function", function: { name: "get_wedding_overview" } });
@@ -64,12 +63,12 @@ describe("copilot agent loop", () => {
   });
 
   it("returns tool errors and bad JSON to the model so it can correct itself", async () => {
-    const { fetchImpl, requests } = fakeDeepSeek([
+    const { fetchImpl, requests } = fakeAi([
       { content: "", tool_calls: [call("c1", "add_event", { name: "Brunch", start: "11am" }), call("c2", "add_event", "{oops"), call("c3", "no_such_tool", {})] },
       { content: "", tool_calls: [call("c4", "add_event", { name: "Brunch", start: "11:00" })] },
       { content: "Added Brunch at 11:00." },
     ]);
-    const { reply } = await runTurn({ settings, systemPrompt: "s", userText: "add brunch at 11am", tools: TOOLS, ctx, fetchImpl });
+    const { reply } = await runTurn({ config, systemPrompt: "s", userText: "add brunch at 11am", tools: TOOLS, ctx, fetchImpl });
     expect(reply).toBe("Added Brunch at 11:00.");
     const results = requests[1].messages.filter((m) => m.role === "tool").map((m) => JSON.parse(m.content).error);
     expect(results[0]).toMatch(/HH:MM/);
@@ -82,28 +81,28 @@ describe("copilot agent loop", () => {
   it("asks before deleting, and does nothing when the user says no", async () => {
     const eventId = (await TOOLS.find((t) => t.name === "add_event").run({ name: "Ceremony" }, ctx)).eventId;
     const asked = [];
-    const { fetchImpl, requests } = fakeDeepSeek([
+    const { fetchImpl, requests } = fakeAi([
       { content: "", tool_calls: [call("c1", "delete_event", { eventId })] },
       { content: "OK, I left it." },
     ]);
     await runTurn({
-      settings, systemPrompt: "s", userText: "delete the ceremony", tools: TOOLS, ctx, fetchImpl,
+      config, systemPrompt: "s", userText: "delete the ceremony", tools: TOOLS, ctx, fetchImpl,
       confirm: async (c) => (asked.push(c.label), false),
     });
     expect(asked).toEqual(["Delete the event “Ceremony” on 2026-12-11"]);
     expect((await ctx.be.getDoc(`sites/${ctx.wid}`)).events).toHaveLength(1);
     expect(JSON.parse(requests[1].messages.at(-1).content)).toMatchObject({ declined: true });
 
-    const again = fakeDeepSeek([{ content: "", tool_calls: [call("c2", "delete_event", { eventId })] }, { content: "Deleted." }]);
-    await runTurn({ settings, systemPrompt: "s", userText: "yes delete it", tools: TOOLS, ctx, fetchImpl: again.fetchImpl, confirm: async () => true });
+    const again = fakeAi([{ content: "", tool_calls: [call("c2", "delete_event", { eventId })] }, { content: "Deleted." }]);
+    await runTurn({ config, systemPrompt: "s", userText: "yes delete it", tools: TOOLS, ctx, fetchImpl: again.fetchImpl, confirm: async () => true });
     expect((await ctx.be.getDoc(`sites/${ctx.wid}`)).events).toHaveLength(0);
   });
 
   it("carries earlier turns into the next request", async () => {
-    const first = fakeDeepSeek([{ content: "Hi!", reasoning_content: "greet" }]);
-    const t1 = await runTurn({ settings, systemPrompt: "s", userText: "hello", tools: TOOLS, ctx, fetchImpl: first.fetchImpl });
-    const second = fakeDeepSeek([{ content: "Sure." }]);
-    await runTurn({ settings, systemPrompt: "s", history: t1.history, userText: "thanks", tools: TOOLS, ctx, fetchImpl: second.fetchImpl });
+    const first = fakeAi([{ content: "Hi!", reasoning_content: "greet" }]);
+    const t1 = await runTurn({ config, systemPrompt: "s", userText: "hello", tools: TOOLS, ctx, fetchImpl: first.fetchImpl });
+    const second = fakeAi([{ content: "Sure." }]);
+    await runTurn({ config, systemPrompt: "s", history: t1.history, userText: "thanks", tools: TOOLS, ctx, fetchImpl: second.fetchImpl });
     expect(second.requests[0].messages).toEqual([
       { role: "system", content: "s" },
       { role: "user", content: "hello" },
@@ -114,19 +113,25 @@ describe("copilot agent loop", () => {
 
   it("explains API failures in plain words", async () => {
     const res = (status) => () => ({ ok: false, status, json: async () => ({ error: { message: "x" } }) });
-    for (const [status, re] of [[401, /rejected the API key/], [402, /out of balance/], [429, /rate-limiting/], [503, /having trouble/]]) {
-      const { fetchImpl } = fakeDeepSeek([res(status)]);
-      await expect(runTurn({ settings, systemPrompt: "s", userText: "hi", tools: TOOLS, ctx, fetchImpl })).rejects.toThrow(re);
+    for (const [status, re] of [[401, /key was rejected/], [402, /out of credit/], [429, /busy/], [503, /having trouble/]]) {
+      const { fetchImpl } = fakeAi([res(status)]);
+      await expect(runTurn({ config, systemPrompt: "s", userText: "hi", tools: TOOLS, ctx, fetchImpl })).rejects.toThrow(re);
     }
-    await expect(runTurn({ settings: { ...settings, apiKey: "" }, systemPrompt: "s", userText: "hi", tools: TOOLS, ctx })).rejects.toThrow(/Add your DeepSeek API key/);
+    await expect(runTurn({ config: { ...config, apiKey: "" }, systemPrompt: "s", userText: "hi", tools: TOOLS, ctx })).rejects.toThrow(/isn't set up/);
   });
 
   it("gives viewers no write tools and tells the model so", async () => {
-    const { fetchImpl, requests } = fakeDeepSeek([{ content: "I can only look." }]);
-    await runTurn({ settings, systemPrompt: systemPrompt({ user: alice, wedding: {}, site: {}, role: "viewer" }), userText: "add a guest", tools: toolsFor("viewer"), ctx, fetchImpl });
+    const { fetchImpl, requests } = fakeAi([{ content: "I can only look." }]);
+    await runTurn({ config, systemPrompt: systemPrompt({ user: alice, wedding: {}, site: {}, role: "viewer" }), userText: "add a guest", tools: toolsFor("viewer"), ctx, fetchImpl });
     const names = requests[0].tools.map((t) => t.function.name);
     expect(names).toContain("list_guests");
     expect(names).not.toContain("add_households");
     expect(requests[0].messages[0].content).toMatch(/can only view/);
   });
+});
+
+it("omits reasoning_effort when it's configured empty (for providers without it)", async () => {
+  const { fetchImpl, requests } = fakeAi([{ content: "ok" }]);
+  await runTurn({ config: { ...config, effort: "" }, systemPrompt: "s", userText: "hi", tools: TOOLS, ctx, fetchImpl });
+  expect(requests[0]).not.toHaveProperty("reasoning_effort");
 });

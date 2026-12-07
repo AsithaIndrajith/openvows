@@ -39,13 +39,24 @@ Every planner page has a **Copilot** button. Tell it what you want in plain word
 "switch the site to the Midnight theme and publish it", "seat everyone") and it
 makes the change in the app for you, using the same code paths as the UI.
 
-- **Model:** [DeepSeek](https://platform.deepseek.com) via its OpenAI-compatible
-  tool-calling API (`deepseek-flash` by default, `deepseek-v4-pro` optional).
-- **Bring your own key:** each planner pastes their own DeepSeek API key in the
-  copilot's settings. It is stored in `userSettings/{uid}`, which the Firestore
-  rules let only that user read or write. Requests go straight from the browser
-  to DeepSeek, so no server and no shared secret are needed (and no key is ever
-  baked into the public bundle).
+- **Setup (whoever deploys):** like the Firebase settings, the AI service is
+  configured in `.env` and built into your deployment. It works with any
+  OpenAI-compatible chat API that supports tool calling; the defaults are DeepSeek:
+
+  ```
+  VITE_AI_API_KEY=sk-...                     # empty = copilot hidden
+  VITE_AI_BASE_URL=https://api.deepseek.com
+  VITE_AI_MODEL=deepseek-flash               # or deepseek-v4-pro
+  VITE_AI_REASONING_EFFORT=low               # none | low | high; empty to omit
+  ```
+
+  Planners don't enter anything; the Copilot button appears for everyone
+  signed in to a wedding.
+- **⚠ The key is public.** With no server (Firebase's free Spark plan), the key
+  is in the JavaScript bundle that every visitor downloads, and anyone can copy
+  it. Keep only a small balance on that account, watch usage, and rotate it if
+  it's abused. To keep it secret you'd need a server-side proxy (e.g. a Cloud
+  Function, which needs the Blaze plan).
 - **What it can do:** guests and households, RSVPs on a guest's behalf, events,
   wedding details, website theme/colours/fonts/pages/text/lists, publish,
   password and address, RSVP settings, tables and seating (including auto-seat),
@@ -54,7 +65,7 @@ makes the change in the app for you, using the same code paths as the UI.
   `YYYY-MM-DD`, times `HH:MM`, meals from the list, etc.) and returns errors to
   the model so it can fix its call. Deletions always ask you first. Viewers only
   get read-only tools.
-- Code: `src/lib/copilot/` (`tools.js`, `agent.js`, `deepseek.js`,
+- Code: `src/lib/copilot/` (`tools.js`, `agent.js`, `ai.js`,
   `prompt.js`) and `src/components/Copilot.jsx`.
 
 ## Quick start

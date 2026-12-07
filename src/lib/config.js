@@ -24,3 +24,21 @@ export const firebaseConfig = {
 export const isConfigured = Object.values(firebaseConfig).every(
   (v) => typeof v === "string" && v.trim() && !v.startsWith("VITE_") && !v.startsWith("PASTE_")
 );
+
+// ── AI copilot ────────────────────────────────────────────────────────────────
+// Set by whoever deploys OpenVows, like the Firebase settings above. Any
+// OpenAI-compatible chat API with tool calling works; the defaults are DeepSeek.
+// Leave VITE_AI_API_KEY empty to hide the copilot.
+//
+// Note: with no server (Firebase's free plan), this key is built into the
+// JavaScript every visitor downloads. Use a key with a small balance or limit.
+
+export const aiConfig = {
+  apiKey: (env.VITE_AI_API_KEY ?? "").trim(),
+  baseUrl: (env.VITE_AI_BASE_URL || "https://api.deepseek.com").replace(/\/+$/, ""),
+  model: env.VITE_AI_MODEL || "deepseek-flash",
+  // reasoning_effort sent with each request ("none" | "low" | "high"); empty to omit.
+  effort: env.VITE_AI_REASONING_EFFORT ?? "low",
+};
+
+export const aiConfigured = !!aiConfig.apiKey && !aiConfig.apiKey.startsWith("VITE_");

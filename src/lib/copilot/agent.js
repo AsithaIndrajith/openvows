@@ -4,7 +4,7 @@
 // asks for; send the results back; repeat until it answers in plain text.
 // Tools marked `confirm` (deletions) wait for the user to approve first.
 
-import { chatCompletion } from "./deepseek.js";
+import { chatCompletion } from "./ai.js";
 
 const MAX_STEPS = 14;
 const MAX_RESULT_CHARS = 24_000;
@@ -29,10 +29,11 @@ function parseArgs(raw) {
  * Returns { history, reply } where history now includes this turn.
  *
  * Every assistant message is kept whole, reasoning_content included: with
- * tools in the request, DeepSeek requires earlier reasoning to be sent back.
+ * tools in the request, reasoning models (e.g. DeepSeek) require earlier
+ * reasoning to be sent back.
  */
 export async function runTurn({
-  settings, systemPrompt, history = [], userText, tools, ctx,
+  config, systemPrompt, history = [], userText, tools, ctx,
   confirm = async () => true, onStep = () => {}, signal, fetchImpl,
 }) {
   const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
@@ -41,7 +42,7 @@ export async function runTurn({
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const { message } = await chatCompletion({
-      apiKey: settings.apiKey, model: settings.model, effort: settings.effort,
+      config,
       messages: [{ role: "system", content: systemPrompt }, ...turn],
       tools: schemas, signal, fetchImpl,
     });
