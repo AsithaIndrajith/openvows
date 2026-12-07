@@ -11,11 +11,10 @@ export default defineConfig({
   build: {
     outDir: "dist",
     chunkSizeWarningLimit: 1000,
-    rollupOptions: {
-      output: {
-        manualChunks: { firebase: ["firebase/app", "firebase/auth", "firebase/firestore"] },
-      },
-    },
+    // No manualChunks for firebase: forcing app/auth/firestore into one chunk
+    // breaks the order their components register in, and auth then fails with
+    // "Component auth has not been registered yet". The dynamic imports in
+    // backend.js already split Firebase out of the main bundle.
   },
   server: { headers: authPopupHeaders },
   preview: { headers: authPopupHeaders },

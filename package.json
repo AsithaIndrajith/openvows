@@ -34,5 +34,8 @@
     "jsdom": "^26.1.0",
     "vite": "^6.4.6",
     "vitest": "^3.2.7"
+  },
+  "overrides": {
+    "@firebase/app": "0.16.7"
   }
 }
