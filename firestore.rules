@@ -1,0 +1,196 @@
+rules_version = '2';
+
+// OpenVows Firestore rules.
+//
+// Publish with:  firebase deploy --only firestore:rules
+//
+// Who can do what:
+//   • Planners (members of a wedding) sign in with Google. Roles live in
+//     weddings/{wid}.roles: owner > editor > viewer. Owners manage people,
+//     editors change everything else, viewers only read.
+//   • Collaborators join through a link carrying the wedding's inviteCode.
+//     The join write is the only write a non-member can make to a wedding, and
+//     it must quote the current code (rotating the code kills old links).
+//   • Wedding guests never sign in. Once a site is published they can read it,
+//     RSVP on their own household's invite (fetched by its unguessable token,
+//     never listed), claim registry gifts and, if allowed, upload photos —
+//     each limited to the specific fields that action touches.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function weddingDoc(wid) {
+      return get(/databases/$(database)/documents/weddings/$(wid)).data;
+    }
+
+    function roleIn(wid) {
+      return signedIn() ? weddingDoc(wid).roles.get(request.auth.uid, '') : '';
+    }
+
+    function isMember(wid) {
+      return signedIn() && request.auth.uid in weddingDoc(wid).members;
+    }
+
+    function canEdit(wid) {
+      return roleIn(wid) in ['owner', 'editor'];
+    }
+
+    function sitePublic(wid) {
+      return get(/databases/$(database)/documents/sites/$(wid)).data.published == true;
+    }
+
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // ── planning documents ──────────────────────────────────────────────────
+
+    match /weddings/{wid} {
+      function uid() { return request.auth.uid; }
+      function mine() { return signedIn() && uid() in resource.data.members; }
+      function myRole() { return resource.data.roles.get(uid(), ''); }
+      function next() { return request.resource.data; }
+
+      allow read: if mine();
+
+      allow create: if signedIn()
+                    && next().ownerUid == uid()
+                    && next().members == [uid()]
+                    && next().roles.keys().hasOnly([uid()])
+                    && next().roles[uid()] == 'owner'
+                    && next().memberInfo.keys().hasOnly([uid()])
+                    && next().inviteCode is string
+                    && next().inviteCode.size() >= 12;
+
+      // Owner: anything, as long as the owner recorded is still a member with
+      // the owner role (covers transferring ownership).
+      function ownerUpdate() {
+        return mine() && myRole() == 'owner'
+               && next().ownerUid in next().members
+               && next().roles.get(next().ownerUid, '') == 'owner';
+      }
+
+      // Editor: anything except who is in, their roles, and the invite code.
+      function editorUpdate() {
+        return mine() && myRole() == 'editor'
+               && !changed().hasAny(['members', 'roles', 'ownerUid', 'inviteCode', 'joinCode'])
+               && next().memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([uid()]);
+      }
+
+      // Anyone but the owner may leave.
+      function leave() {
+        return mine() && myRole() != 'owner'
+               && changed().hasOnly(['members', 'roles', 'memberInfo', 'updatedAt'])
+               && next().members.toSet() == resource.data.members.toSet().difference([uid()].toSet())
+               && !next().roles.keys().hasAny([uid()]);
+      }
+
+      // A signed-in non-member following an invite link adds themselves as an
+      // editor, and only themselves.
+      function join() {
+        return signedIn() && !(uid() in resource.data.members)
+               && changed().hasOnly(['members', 'roles', 'memberInfo', 'joinCode'])
+               && next().joinCode == resource.data.inviteCode
+               && next().members.size() == resource.data.members.size() + 1
+               && next().members.toSet() == resource.data.members.toSet().union([uid()].toSet())
+               && next().roles.diff(resource.data.roles).affectedKeys() == [uid()].toSet()
+               && next().roles[uid()] == 'editor'
+               && next().memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([uid()]);
+      }
+
+      allow update: if ownerUpdate() || editorUpdate() || leave() || join();
+      allow delete: if mine() && myRole() == 'owner';
+
+      match /{coll}/{docId} {
+        allow read: if isMember(wid);
+        allow write: if canEdit(wid);
+      }
+
+      // Guests not on the list can send an RSVP (when the site is published
+      // and open RSVPs are on). They can't read anything back.
+      match /rsvps/{docId} {
+        allow create: if sitePublic(wid)
+                      && get(/databases/$(database)/documents/sites/$(wid)).data.rsvp.allowOpenRsvp == true
+                      && request.resource.data.status == 'new'
+                      && request.resource.data.name is string
+                      && request.resource.data.name.size() > 0
+                      && request.resource.data.name.size() < 200
+                      && request.resource.data.keys().hasOnly(
+                           ['name', 'email', 'attending', 'events', 'meal', 'dietary', 'guests',
+                            'answers', 'note', 'song', 'status', 'createdAt']);
+      }
+    }
+
+    // ── public website ──────────────────────────────────────────────────────
+
+    match /sites/{wid} {
+      allow read: if resource.data.published == true || isMember(wid);
+      allow create, update, delete: if canEdit(wid);
+
+      match /registry/{itemId} {
+        allow read: if sitePublic(wid) || isMember(wid);
+        allow create, delete: if canEdit(wid);
+        // Guests record a purchase or contribution: one claim appended, and
+        // only the tallies that claim moves.
+        allow update: if canEdit(wid)
+                      || (sitePublic(wid)
+                          && changed().hasOnly(['claims', 'claimed', 'raised'])
+                          && request.resource.data.claims.size() == resource.data.get('claims', []).size() + 1
+                          && request.resource.data.get('claimed', 0) >= resource.data.get('claimed', 0)
+                          && request.resource.data.get('raised', 0) >= resource.data.get('raised', 0));
+      }
+
+      match /photos/{photoId} {
+        allow read: if isMember(wid) || (sitePublic(wid) && resource.data.approved == true);
+        allow update, delete: if canEdit(wid);
+        allow create: if canEdit(wid)
+                      || (sitePublic(wid)
+                          && get(/databases/$(database)/documents/sites/$(wid)).data.content.photos.allowGuestUploads == true
+                          && request.resource.data.byGuest == true
+                          && (request.resource.data.approved == false
+                              || get(/databases/$(database)/documents/sites/$(wid)).data.content.photos.requireApproval == false)
+                          && request.resource.data.dataUrl is string
+                          && request.resource.data.dataUrl.size() < 950000
+                          && request.resource.data.keys().hasOnly(
+                               ['dataUrl', 'width', 'height', 'caption', 'byGuest', 'guestName', 'approved', 'createdAt']));
+      }
+
+      // One per household, keyed by an unguessable token. Guests fetch theirs
+      // directly; only planners can list them.
+      match /invites/{token} {
+        allow get: if sitePublic(wid) || isMember(wid);
+        allow list: if isMember(wid);
+        allow create, delete: if canEdit(wid);
+        allow update: if canEdit(wid)
+                      || (sitePublic(wid)
+                          && changed().hasOnly(['responses', 'plusOne', 'answers', 'note', 'contact', 'respondedAt'])
+                          && (request.resource.data.get('plusOne', null) == null
+                              || resource.data.plusOneAllowed == true));
+      }
+
+      // Hashed "first last" → invite token, so "find your invitation" works
+      // without the guest list ever being listable.
+      match /lookup/{key} {
+        allow get: if sitePublic(wid) || isMember(wid);
+        allow list: if isMember(wid);
+        allow write: if canEdit(wid);
+      }
+    }
+
+    // ── web addresses ───────────────────────────────────────────────────────
+
+    match /slugs/{slug} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn()
+                    && request.resource.data.keys().hasOnly(['wid'])
+                    && canEdit(request.resource.data.wid);
+      allow delete: if canEdit(resource.data.wid);
+      allow update: if false;
+    }
+  }
+}

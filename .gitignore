@@ -1,0 +1,44 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+dist-ssr/
+
+# firebase — deploy cache, emulator logs, and anything that looks like a key
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+database-debug.log*
+pubsub-debug.log*
+ui-debug.log*
+*serviceAccount*.json
+serviceAccountKey*.json
+
+# environment — commit .env.example, never a real one
+.env
+.env.*
+!.env.example
+*.local
+
+# tests
+coverage/
+.vitest/
+
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# os
+.DS_Store
+Thumbs.db
