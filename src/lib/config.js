@@ -39,6 +39,8 @@ export const aiConfig = {
   model: env.VITE_AI_MODEL || "deepseek-flash",
   // reasoning_effort sent with each request ("none" | "low" | "high"); empty to omit.
   effort: env.VITE_AI_REASONING_EFFORT ?? "low",
+  // Messages each planner can send per day from one browser (0 = no limit).
+  dailyLimit: Number(env.VITE_AI_DAILY_LIMIT ?? 150) || 0,
 };
 
 export const aiConfigured = !!aiConfig.apiKey && !aiConfig.apiKey.startsWith("VITE_");

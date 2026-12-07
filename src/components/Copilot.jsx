@@ -1,8 +1,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Button, Icon, IconButton } from "./ui.jsx";
 import { useApp, usePlanner } from "../lib/context.js";
 import { runTurn } from "../lib/copilot/agent.js";
-import { systemPrompt } from "../lib/copilot/prompt.js";
+import { compactHistory } from "../lib/copilot/compact.js";
+import { MAX_INPUT_CHARS, checkLimit, recordUse } from "../lib/copilot/limits.js";
+import { systemPrompt, userMessage } from "../lib/copilot/prompt.js";
+import { aiConfig } from "../lib/config.js";
 import { toolsFor } from "../lib/copilot/tools.js";
 
 const READ_LABELS = {
@@ -26,13 +30,15 @@ const SUGGESTIONS = [
   "Mark 'Book florist' as done",
 ];
 
+const EMPTY_CHAT = { history: [], items: [], summary: "" };
+
 const storageKey = (wid, uid) => `ov:copilot:${wid}:${uid}`;
 
 function loadChat(wid, uid) {
   try {
-    return JSON.parse(sessionStorage.getItem(storageKey(wid, uid))) || { history: [], items: [] };
+    return JSON.parse(sessionStorage.getItem(storageKey(wid, uid))) || EMPTY_CHAT;
   } catch {
-    return { history: [], items: [] };
+    return EMPTY_CHAT;
   }
 }
 
@@ -74,6 +80,8 @@ export default function Copilot() {
   const abortRef = useRef(null);
   const endRef = useRef(null);
   const tools = useMemo(() => toolsFor(role), [role]);
+  const { pathname } = useLocation();
+  const pageKey = pathname.split("/")[3] || "";
 
   useEffect(() => {
     try {
@@ -93,18 +101,37 @@ export default function Copilot() {
   const send = async (text) => {
     const userText = (text ?? input).trim();
     if (!userText || busy) return;
+    if (userText.length > MAX_INPUT_CHARS) {
+      addItem({ id: `e${Date.now()}`, kind: "error", text: `That message is too long (${userText.length} characters; the limit is ${MAX_INPUT_CHARS}). Try splitting it up.` });
+      return;
+    }
+    const limited = checkLimit({ uid: user.uid, dailyLimit: aiConfig.dailyLimit });
+    if (limited) {
+      addItem({ id: `e${Date.now()}`, kind: "note", text: limited });
+      return;
+    }
+    recordUse({ uid: user.uid });
     setInput("");
     setBusy(true);
     addItem({ id: `u${Date.now()}`, kind: "user", text: userText });
     const controller = new AbortController();
     abortRef.current = controller;
     const did = [];
-    const prior = chat.history;
+    let prior = chat.history;
+    let summary = chat.summary || "";
+    const content = userMessage(userText, pageKey);
     try {
+      // Long conversation? Condense the older part first.
+      const c = await compactHistory({ history: prior, summary, signal: controller.signal });
+      if (c.compacted) {
+        prior = c.history;
+        summary = c.summary;
+        setChat((x) => ({ ...x, history: prior, summary, items: [...x.items.slice(0, -1), { id: `n${Date.now()}`, kind: "note", text: "Earlier messages were summarized to keep things quick." }, x.items.at(-1)] }));
+      }
       const { history, reply } = await runTurn({
-        systemPrompt: systemPrompt({ user, wedding, site, role }),
+        systemPrompt: systemPrompt({ user, wedding, site, role, summary }),
         history: prior,
-        userText,
+        userText: content,
         tools,
         ctx: { be: backend, wid, user, origin: window.location.origin },
         signal: controller.signal,
@@ -123,7 +150,7 @@ export default function Copilot() {
           }
         },
       });
-      setChat((c) => ({ history: history.slice(-80), items: [...c.items, { id: `a${Date.now()}`, kind: "assistant", text: reply }] }));
+      setChat((c) => ({ history, summary, items: [...c.items, { id: `a${Date.now()}`, kind: "assistant", text: reply }].slice(-200) }));
     } catch (err) {
       const stopped = err.name === "AbortError";
       addItem({ id: `e${Date.now()}`, kind: stopped ? "note" : "error", text: stopped ? "Stopped." : err.message });
@@ -131,9 +158,10 @@ export default function Copilot() {
       // and whatever had already been done, without dangling tool calls.
       setChat((c) => ({
         ...c,
+        summary,
         history: [
           ...prior,
-          { role: "user", content: userText },
+          { role: "user", content },
           { role: "assistant", content: `(This request was ${stopped ? "stopped by the user" : `interrupted by an error: ${err.message}`}.${did.length ? ` Already done: ${did.join("; ")}.` : " Nothing was changed."})` },
         ],
       }));
@@ -167,7 +195,7 @@ export default function Copilot() {
       <header className="copilot-head">
         <strong><Icon name="wand" size={16} /> Copilot</strong>
         <span className="row-actions">
-          {chat.items.length > 0 && !busy && <IconButton icon="plus" label="New chat" onClick={() => setChat({ history: [], items: [] })} />}
+          {chat.items.length > 0 && !busy && <IconButton icon="plus" label="New chat" onClick={() => setChat(EMPTY_CHAT)} />}
           <IconButton icon="x" label="Close copilot" onClick={() => setOpen(false)} />
         </span>
       </header>

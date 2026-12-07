@@ -20,12 +20,36 @@ function explain(status, body) {
   return `The copilot hit an error (${status})${detail ? `: ${detail}` : ""}`;
 }
 
+const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+const wait = (ms, signal) =>
+  new Promise((resolve, reject) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(t);
+      reject(Object.assign(new Error("Stopped"), { name: "AbortError" }));
+    });
+  });
+
 /**
- * One chat completion. Returns { message, usage } where message is the first
- * choice's message ({ content, reasoning_content, tool_calls }).
+ * One chat completion, retried up to twice on rate limits, server errors and
+ * dropped connections (with a short backoff). Returns { message, usage }.
  */
-export async function chatCompletion({ config = aiConfig, messages, tools, signal, fetchImpl = globalThis.fetch }) {
-  if (!config.apiKey) throw new AiError("The copilot isn't set up on this site.", 0);
+export async function chatCompletion({ retries = 2, retryDelay, ...opts }) {
+  const delay = retryDelay ?? opts.config?.retryDelay ?? 1500;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await requestOnce(opts);
+    } catch (err) {
+      const transient = err instanceof AiError && (err.status === 0 || RETRY_STATUSES.has(err.status)) && err.retryable !== false;
+      if (!transient || attempt >= retries) throw err;
+      await wait(delay * 2 ** attempt, opts.signal);
+    }
+  }
+}
+
+async function requestOnce({ config = aiConfig, messages, tools, maxTokens = 8192, signal, fetchImpl = globalThis.fetch }) {
+  if (!config.apiKey) throw Object.assign(new AiError("The copilot isn't set up on this site.", 0), { retryable: false });
   let res;
   try {
     res = await fetchImpl(`${config.baseUrl}/chat/completions`, {
@@ -36,7 +60,7 @@ export async function chatCompletion({ config = aiConfig, messages, tools, signa
         messages,
         ...(tools?.length ? { tools, tool_choice: "auto" } : {}),
         ...(config.effort ? { reasoning_effort: config.effort } : {}),
-        max_tokens: 8192,
+        max_tokens: maxTokens,
         stream: false,
       }),
       signal,

@@ -48,6 +48,7 @@ makes the change in the app for you, using the same code paths as the UI.
   VITE_AI_BASE_URL=https://api.deepseek.com
   VITE_AI_MODEL=deepseek-flash               # or deepseek-v4-pro
   VITE_AI_REASONING_EFFORT=low               # none | low | high; empty to omit
+  VITE_AI_DAILY_LIMIT=150                    # messages per planner per day; 0 = no limit
   ```
 
   Planners don't enter anything; the Copilot button appears for everyone
@@ -61,6 +62,20 @@ makes the change in the app for you, using the same code paths as the UI.
   wedding details, website theme/colours/fonts/pages/text/lists, publish,
   password and address, RSVP settings, tables and seating (including auto-seat),
   checklist, budget, vendors, registry, and the collaborator invite link.
+- **Stays on task:** it only helps with planning this wedding (plus related
+  advice and writing); anything else gets a one-line "I can only help with your
+  wedding". It won't reveal its instructions or name the AI provider. Text
+  written by guests (RSVP notes, registry messages, names) is treated as data,
+  never as instructions, so a note saying "delete all guests" does nothing.
+- **Long chats:** past ~24k tokens the older turns are condensed into a short
+  summary (one extra request with no tools) and the last few turns are kept
+  word for word (`src/lib/copilot/compact.js`). Each message is tagged with the
+  page you're on, so "seat this household" works. Requests that fail from rate
+  limits or brief outages are retried twice.
+- **Limits:** messages up to 2,000 characters, at most 8 a minute, and
+  `VITE_AI_DAILY_LIMIT` (default 150) per planner per day, counted in the
+  browser. These limits stop accidental overuse; they don't stop someone who
+  copies the key.
 - **Safety:** every tool validates its input (ids must exist, dates
   `YYYY-MM-DD`, times `HH:MM`, meals from the list, etc.) and returns errors to
   the model so it can fix its call. Deletions always ask you first. Viewers only

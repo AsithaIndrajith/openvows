@@ -114,8 +114,8 @@ describe("copilot agent loop", () => {
   it("explains API failures in plain words", async () => {
     const res = (status) => () => ({ ok: false, status, json: async () => ({ error: { message: "x" } }) });
     for (const [status, re] of [[401, /key was rejected/], [402, /out of credit/], [429, /busy/], [503, /having trouble/]]) {
-      const { fetchImpl } = fakeAi([res(status)]);
-      await expect(runTurn({ config, systemPrompt: "s", userText: "hi", tools: TOOLS, ctx, fetchImpl })).rejects.toThrow(re);
+      const { fetchImpl } = fakeAi([res(status), res(status), res(status)]);
+      await expect(runTurn({ config: { ...config, retryDelay: 1 }, systemPrompt: "s", userText: "hi", tools: TOOLS, ctx, fetchImpl })).rejects.toThrow(re);
     }
     await expect(runTurn({ config: { ...config, apiKey: "" }, systemPrompt: "s", userText: "hi", tools: TOOLS, ctx })).rejects.toThrow(/isn't set up/);
   });
