@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button, Empty, Field, Icon, IconButton, Modal, PageHead } from "../../components/ui.jsx";
 import { useApp, usePlanner } from "../../lib/context.js";
 import { newId } from "../../lib/backend.js";
-import { syncInvite } from "../../lib/api.js";
+import { deleteEvent, saveEvent } from "../../lib/api.js";
 import { EVENT_TYPES } from "../../lib/defaults.js";
 import { formatDate, formatTime } from "../../lib/util.js";
 
@@ -12,29 +12,17 @@ export default function Events() {
   const { wid, wedding, events, editable } = usePlanner();
   const [editing, setEditing] = useState(null);
 
-  const save = (list) =>
-    run(() => backend.updateDoc(`sites/${wid}`, {
-      events: [...list].sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`)),
-      updatedAt: Date.now(),
-    }));
-
   const upsert = async (ev) => {
-    const exists = events.some((e) => e.id === ev.id);
-    await save(exists ? events.map((e) => (e.id === ev.id ? ev : e)) : [...events, ev]);
-    // A new event is offered to everyone already on the list; trim per household on the guest list.
-    if (!exists) {
-      const parties = await backend.listColl(`weddings/${wid}/parties`);
-      for (const p of ev.visibility === "invited" ? [] : parties) {
-        await backend.updateDoc(`weddings/${wid}/parties/${p.id}`, { eventIds: [...new Set([...(p.eventIds || []), ev.id])] });
-        await syncInvite(backend, wid, p.id);
-      }
-    }
-    setEditing(null);
+    const ok = await run(async () => {
+      await saveEvent(backend, wid, ev);
+      return true;
+    });
+    if (ok) setEditing(null);
   };
 
   const remove = async (ev) => {
     if (!window.confirm(`Delete “${ev.name}”?`)) return;
-    await save(events.filter((e) => e.id !== ev.id));
+    await run(() => deleteEvent(backend, wid, ev.id));
   };
 
   const blank = () => ({

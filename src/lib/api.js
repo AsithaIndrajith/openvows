@@ -396,3 +396,38 @@ export async function addPhoto(be, wid, { dataUrl, width, height, caption = "", 
     dataUrl, width, height, caption, byGuest, guestName, approved, createdAt: now(),
   });
 }
+
+// ── events ────────────────────────────────────────────────────────────────────
+
+const sortEvents = (list) => [...list].sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
+
+/**
+ * Add or replace an event on the public site. A new event that everyone can
+ * see is offered to every household already on the list (trim per household
+ * on the guest list); invite-only events start with nobody invited.
+ */
+export async function saveEvent(be, wid, ev) {
+  const site = await be.getDoc(`sites/${wid}`);
+  const events = site?.events || [];
+  const exists = events.some((e) => e.id === ev.id);
+  const next = exists ? events.map((e) => (e.id === ev.id ? { ...e, ...ev } : e)) : [...events, ev];
+  await be.updateDoc(`sites/${wid}`, { events: sortEvents(next), updatedAt: now() });
+  if (!exists && ev.visibility !== "invited") {
+    for (const p of await be.listColl(`weddings/${wid}/parties`)) {
+      await be.updateDoc(`weddings/${wid}/parties/${p.id}`, { eventIds: [...new Set([...(p.eventIds || []), ev.id])] });
+      await syncInvite(be, wid, p.id);
+    }
+  }
+  return ev.id;
+}
+
+/** Remove an event, and take it off every household's invitation. */
+export async function deleteEvent(be, wid, eventId) {
+  const site = await be.getDoc(`sites/${wid}`);
+  await be.updateDoc(`sites/${wid}`, { events: (site?.events || []).filter((e) => e.id !== eventId), updatedAt: now() });
+  for (const p of await be.listColl(`weddings/${wid}/parties`)) {
+    if (!(p.eventIds || []).includes(eventId)) continue;
+    await be.updateDoc(`weddings/${wid}/parties/${p.id}`, { eventIds: p.eventIds.filter((id) => id !== eventId) });
+    await syncInvite(be, wid, p.id);
+  }
+}

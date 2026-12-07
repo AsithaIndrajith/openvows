@@ -32,6 +32,31 @@ React + Vite on the front, Firebase (Google Auth, Firestore, Hosting) behind it.
 **For guests** — no account needed: the website, RSVP, registry claiming and
 photo sharing.
 
+## AI copilot
+
+Every planner page has a **Copilot** button. Tell it what you want in plain words
+("add my cousin Nimal Perera and his wife Dilini", "move the reception to 7pm",
+"switch the site to the Midnight theme and publish it", "seat everyone") and it
+makes the change in the app for you, using the same code paths as the UI.
+
+- **Model:** [DeepSeek](https://platform.deepseek.com) via its OpenAI-compatible
+  tool-calling API (`deepseek-flash` by default, `deepseek-v4-pro` optional).
+- **Bring your own key:** each planner pastes their own DeepSeek API key in the
+  copilot's settings. It is stored in `userSettings/{uid}`, which the Firestore
+  rules let only that user read or write. Requests go straight from the browser
+  to DeepSeek, so no server and no shared secret are needed (and no key is ever
+  baked into the public bundle).
+- **What it can do:** guests and households, RSVPs on a guest's behalf, events,
+  wedding details, website theme/colours/fonts/pages/text/lists, publish,
+  password and address, RSVP settings, tables and seating (including auto-seat),
+  checklist, budget, vendors, registry, and the collaborator invite link.
+- **Safety:** every tool validates its input (ids must exist, dates
+  `YYYY-MM-DD`, times `HH:MM`, meals from the list, etc.) and returns errors to
+  the model so it can fix its call. Deletions always ask you first. Viewers only
+  get read-only tools.
+- Code: `src/lib/copilot/` (`tools.js`, `agent.js`, `deepseek.js`,
+  `prompt.js`) and `src/components/Copilot.jsx`.
+
 ## Quick start
 
 ```bash
