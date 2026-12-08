@@ -37,7 +37,7 @@ export default function Events() {
       </PageHead>
       {!events.length ? (
         <Empty icon="calendar" title="No events yet" action={editable && <Button icon="plus" onClick={() => setEditing(blank())}>Add your ceremony</Button>}>
-          Add the ceremony, reception, rehearsal dinner, brunch — anything guests should know about.
+          Add the ceremony, reception, rehearsal dinner, brunch: anything guests should know about.
         </Empty>
       ) : (
         <div className="event-list">

@@ -36,7 +36,7 @@ export default function SiteRenderer({ site, wid, page, setPage, preview, search
 
   return (
     <div className={`site theme-${site.theme} orn-${ornament} ${preview ? "is-preview" : ""}`} style={themeVars(site)}>
-      {!site.published && !preview && <div className="site-draft">Draft — only planners can see this site until it's published.</div>}
+      {!site.published && !preview && <div className="site-draft">Draft: only planners can see this site until it's published.</div>}
       <header className="site-nav">
         <a href="#" className="site-monogram" onClick={go("home")}>{site.coupleNames?.a?.[0]}&amp;{site.coupleNames?.b?.[0]}</a>
         <button type="button" className="site-menu-btn" aria-label="Menu" onClick={() => setMenu(!menu)}><Icon name={menu ? "x" : "menu"} /></button>
@@ -69,7 +69,7 @@ export default function SiteRenderer({ site, wid, page, setPage, preview, search
       <footer className="site-foot">
         <span className="script">{names}</span>
         <span>{formatDate(site.date)}{site.location && ` · ${site.location}`}</span>
-        <small>Made with OpenVows — free & open source</small>
+        <small>Made with OpenVows · free & open source</small>
       </footer>
     </div>
   );
@@ -258,7 +258,7 @@ function Registry({ site, wid, preview }) {
               ) : (
                 <>
                   <p>{it.price ? money(it.price, currency) : ""} {it.qty > 1 && <span className="site-muted">· {Math.max(0, it.qty - (it.claimed || 0))} of {it.qty} still needed</span>}</p>
-                  {done ? <span className="site-muted">Already purchased — thank you!</span> : (
+                  {done ? <span className="site-muted">Already purchased, thank you!</span> : (
                     <button type="button" className="site-btn site-btn-sm" onClick={() => setClaiming(it)}>Give this gift</button>
                   )}
                 </>
@@ -361,7 +361,7 @@ function Photos({ site, wid, preview }) {
             {busy ? "Uploading…" : "Choose photos"}
             <input type="file" accept="image/*" multiple hidden disabled={busy || preview} onChange={(e) => { upload([...e.target.files]); e.target.value = ""; }} />
           </label>
-          {sent > 0 && <p>Thanks! {sent} photo{sent > 1 ? "s" : ""} sent{opts.requireApproval ? " — they'll appear once the couple approves them." : "."}</p>}
+          {sent > 0 && <p>Thanks! {sent} photo{sent > 1 ? "s" : ""} sent{opts.requireApproval ? ". They'll appear once the couple approves them." : "."}</p>}
         </div>
       )}
       {open && (

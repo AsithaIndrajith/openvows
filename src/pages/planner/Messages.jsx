@@ -15,7 +15,7 @@ const TEMPLATES = {
   announce: {
     label: "Website announcement",
     subject: "Our wedding website is live!",
-    body: "Hi {household},\n\nWe're getting married on {date}! Everything you need — schedule, travel and registry — is on our website:\n{website}\n\nPlease RSVP here:\n{rsvpLink}\n\nLove,\n{couple}",
+    body: "Hi {household},\n\nWe're getting married on {date}! Everything you need (schedule, travel and registry) is on our website:\n{website}\n\nPlease RSVP here:\n{rsvpLink}\n\nLove,\n{couple}",
   },
   update: {
     label: "Update / information",
@@ -100,7 +100,7 @@ export default function Messages() {
 
   return (
     <div className="page">
-      <PageHead title="Messages" sub="Send updates through your own email — personalised RSVP links included." />
+      <PageHead title="Messages" sub="Send updates through your own email, with personalised RSVP links included." />
       <Tabs value={tab} onChange={setTab} tabs={[{ value: "compose", label: "Compose" }, { value: "log", label: "Sent", count: log.length || null }]} />
 
       {tab === "compose" && (

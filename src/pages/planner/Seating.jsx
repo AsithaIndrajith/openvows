@@ -152,7 +152,7 @@ export default function Seating() {
         <div className="floor-wrap">
           {!tables.length ? (
             <Empty icon="grid" title="No tables yet" action={editable && <Button icon="plus" onClick={addTable}>Add your first table</Button>}>
-              Add tables, drag them into place, then drag guests onto seats — or let auto-seat keep households together.
+              Add tables, drag them into place, then drag guests onto seats, or let auto-seat keep households together.
             </Empty>
           ) : (
             <div className="floor" ref={floorRef} style={{ width: FLOOR.w, height: FLOOR.h }} onClick={(e) => e.target === floorRef.current && setSelectedTable(null)}>
@@ -188,7 +188,7 @@ export default function Seating() {
                           type="button"
                           className={`seat ${g ? "is-taken" : ""}`}
                           style={{ left: p.x, top: p.y }}
-                          title={g ? `${fullName(g)} — click to unseat` : `Seat ${i + 1}`}
+                          title={g ? `${fullName(g)}: click to unseat` : `Seat ${i + 1}`}
                           aria-label={g ? `${fullName(g)}, ${t.name} seat ${i + 1}` : `${t.name} seat ${i + 1}, empty`}
                           draggable={!!g && editable}
                           onDragStart={(e) => g && e.dataTransfer.setData("text/guest", g.id)}

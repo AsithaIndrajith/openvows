@@ -107,7 +107,7 @@ function RsvpForm({ site, wid, invite, preview, onDone, onBack }) {
     e.preventDefault();
     const missing = invite.members.some((m) => events.some((ev) => !responses[m.guestId]?.events?.[ev.id]));
     if (missing) return setErr("Please answer for everyone, for each event.");
-    if (preview) return setErr("This is a preview — RSVPs are disabled here.");
+    if (preview) return setErr("This is a preview, so RSVPs are disabled here.");
     setBusy(true);
     const payload = {
       responses,
@@ -132,7 +132,7 @@ function RsvpForm({ site, wid, invite, preview, onDone, onBack }) {
           <h3>{ev.name}</h3>
           <p className="site-muted">{formatDate(ev.date)}{ev.start && ` · ${formatTime(ev.start)}`}{ev.venue && ` · ${ev.venue}`}</p>
           {invite.members.map((m) => (
-            <div key={m.guestId} className="rsvp-person" role="radiogroup" aria-label={`${m.firstName} ${m.lastName} — ${ev.name}`}>
+            <div key={m.guestId} className="rsvp-person" role="radiogroup" aria-label={`${m.firstName} ${m.lastName}, ${ev.name}`}>
               <span>{m.firstName} {m.lastName}</span>
               <span className="rsvp-choice">
                 <label className={responses[m.guestId]?.events?.[ev.id] === "yes" ? "is-on" : ""}>
@@ -200,7 +200,7 @@ function RsvpForm({ site, wid, invite, preview, onDone, onBack }) {
         <Field key={q.id} label={q.label}>
           {q.type === "yesno" ? (
             <select value={answers[q.id] || ""} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}>
-              <option value="">—</option><option>Yes</option><option>No</option>
+              <option value="">Choose…</option><option>Yes</option><option>No</option>
             </select>
           ) : (
             <input value={answers[q.id] || ""} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} />
@@ -230,7 +230,7 @@ function Confirmation({ site, invite, onEdit }) {
           <li key={m.guestId}>
             <strong>{m.firstName}</strong>:{" "}
             {Object.entries(invite.responses?.[m.guestId]?.events || {})
-              .map(([eid, v]) => `${events.find((e) => e.id === eid)?.name || "Event"} — ${v === "yes" ? "attending" : "not attending"}`)
+              .map(([eid, v]) => `${events.find((e) => e.id === eid)?.name || "Event"}: ${v === "yes" ? "attending" : "not attending"}`)
               .join(", ")}
           </li>
         ))}

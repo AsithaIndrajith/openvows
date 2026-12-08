@@ -203,7 +203,7 @@ export default function Copilot() {
         <div className="copilot-body">
           {!chat.items.length && (
             <div className="copilot-empty">
-              <p>Tell me what to do and I'll do it in the app for you — guests, RSVPs, events, website, seating, registry, checklist, budget and vendors.</p>
+              <p>Tell me what to do and I'll do it in the app for you: guests, RSVPs, events, website, seating, registry, checklist, budget and vendors.</p>
               {role === "viewer" && <p className="muted small">You have view-only access, so I can look things up but not change them.</p>}
               <div className="copilot-suggestions">
                 {SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => send(s)}>{s}</button>)}

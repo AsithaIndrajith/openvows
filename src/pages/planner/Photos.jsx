@@ -67,7 +67,7 @@ export default function Photos() {
       ]} />
 
       {!shown.length ? (
-        <Empty icon="image" title="No photos here">Engagement shoots, your favourite trips, the proposal — add a few for your website.</Empty>
+        <Empty icon="image" title="No photos here">Engagement shoots, your favourite trips, the proposal. Add a few for your website.</Empty>
       ) : (
         <div className="photo-grid">
           {shown.map((p) => (

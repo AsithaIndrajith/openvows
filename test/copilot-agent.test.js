@@ -135,3 +135,14 @@ it("omits reasoning_effort when it's configured empty (for providers without it)
   await runTurn({ config: { ...config, effort: "" }, systemPrompt: "s", userText: "hi", tools: TOOLS, ctx, fetchImpl });
   expect(requests[0]).not.toHaveProperty("reasoning_effort");
 });
+
+it("keeps em dashes out of replies and saved text", async () => {
+  const { fetchImpl } = fakeAi([
+    { content: "", tool_calls: [call("c1", "edit_website_list", { list: "faq", add: [{ q: "Parking — is there any?", a: "Yes — free on site" }] })] },
+    { content: "Done — added the parking question." },
+  ]);
+  const { reply } = await runTurn({ config, systemPrompt: "s", userText: "add faq", tools: TOOLS, ctx, fetchImpl });
+  expect(reply).toBe("Done, added the parking question.");
+  const faq = (await ctx.be.getDoc(`sites/${ctx.wid}`)).content.faq.items.at(-1);
+  expect(faq).toMatchObject({ q: "Parking, is there any?", a: "Yes, free on site" });
+});

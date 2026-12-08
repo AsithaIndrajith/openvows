@@ -26,7 +26,7 @@ export default function Registry() {
 
   return (
     <div className="page">
-      <PageHead title="Registry" sub="Gifts from any store, cash funds, and links to registries elsewhere — guests can mark what they've bought.">
+      <PageHead title="Registry" sub="Gifts from any store, cash funds, and links to registries elsewhere. Guests can mark what they've bought.">
         {editable && <Button variant="ghost" icon="plus" onClick={() => setEditing({ kind: "fund", name: "Honeymoon fund", goal: 2000, description: "", payLink: "", currency })}>Add cash fund</Button>}
         {editable && <Button icon="plus" onClick={() => setEditing({ kind: "gift", name: "", url: "", price: "", qty: 1, image: "", description: "" })}>Add gift</Button>}
       </PageHead>
@@ -66,7 +66,7 @@ export default function Registry() {
         </div>
       ))}
 
-      {tab === "claims" && (!totalClaims.length ? <Empty icon="heart" title="Nothing yet">When guests mark a gift as bought or contribute to a fund, it shows here — handy for thank-you notes.</Empty> : (
+      {tab === "claims" && (!totalClaims.length ? <Empty icon="heart" title="Nothing yet">When guests mark a gift as bought or contribute to a fund, it shows here, handy for thank-you notes.</Empty> : (
         <table className="table card">
           <thead><tr><th>From</th><th>Gift</th><th>Amount</th><th className="hide-sm">Message</th><th>Date</th></tr></thead>
           <tbody>

@@ -16,6 +16,19 @@ export function toolSchemas(tools) {
   }));
 }
 
+/** Swap em dashes for plain punctuation ("Done — added" → "Done, added"). */
+export function noEmDashes(text) {
+  return typeof text === "string" ? text.replace(/\s*—\s*/g, ", ").replace(/^, |, $/g, "") : text;
+}
+
+/** Apply noEmDashes to every string inside a tool's arguments. */
+function cleanArgs(v) {
+  if (typeof v === "string") return noEmDashes(v);
+  if (Array.isArray(v)) return v.map(cleanArgs);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cleanArgs(x)]));
+  return v;
+}
+
 function parseArgs(raw) {
   if (!raw) return {};
   if (typeof raw === "object") return raw;
@@ -52,8 +65,8 @@ export async function runTurn({
     if (message.tool_calls?.length) assistant.tool_calls = message.tool_calls;
     turn.push(assistant);
 
-    if (!message.tool_calls?.length) return { history: turn, reply: message.content || "" };
-    if (message.content) onStep({ type: "say", text: message.content });
+    if (!message.tool_calls?.length) return { history: turn, reply: noEmDashes(message.content || "") };
+    if (message.content) onStep({ type: "say", text: noEmDashes(message.content) });
 
     for (const call of message.tool_calls) {
       if (signal?.aborted) throw Object.assign(new Error("Stopped"), { name: "AbortError" });
@@ -62,7 +75,7 @@ export async function runTurn({
       let result;
       let status = "done";
       try {
-        args = parseArgs(call.function?.arguments);
+        args = cleanArgs(parseArgs(call.function?.arguments));
       } catch {
         result = { error: "Arguments were not valid JSON. Send them again as a JSON object." };
         status = "error";

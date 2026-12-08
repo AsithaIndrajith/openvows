@@ -34,7 +34,7 @@ export default function Team() {
           <h2>Invite someone</h2>
           <p className="muted">
             Anyone who opens this link and signs in with Google joins as an <strong>editor</strong>. Owners can change their role
-            afterwards. {mode === "local" && <em>Collaborators need Firebase configured — in local mode the link only works in this browser.</em>}
+            afterwards. {mode === "local" && <em>Collaborators need Firebase configured. In local mode the link only works in this browser.</em>}
           </p>
           <div className="invite-link">
             <input readOnly value={link} aria-label="Invite link" onFocus={(e) => e.target.select()} />
@@ -89,9 +89,9 @@ export default function Team() {
       <section className="card">
         <h3>What each role can do</h3>
         <ul className="plain-list small">
-          <li><strong>Owner</strong> — everything, including inviting, removing people and deleting the wedding.</li>
-          <li><strong>Editor</strong> — edit guests, website, seating, registry, budget and all planning tools.</li>
-          <li><strong>Viewer</strong> — see everything, change nothing. Good for parents who just want a peek.</li>
+          <li><strong>Owner:</strong> everything, including inviting, removing people and deleting the wedding.</li>
+          <li><strong>Editor:</strong> edit guests, website, seating, registry, budget and all planning tools.</li>
+          <li><strong>Viewer:</strong> see everything, change nothing. Good for parents who just want a peek.</li>
         </ul>
       </section>
     </div>

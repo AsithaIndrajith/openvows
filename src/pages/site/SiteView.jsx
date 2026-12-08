@@ -8,7 +8,7 @@ import { passwordHash } from "../../lib/util.js";
 import NotFound from "../NotFound.jsx";
 import SiteRenderer from "./SiteRenderer.jsx";
 
-/** Public route: /w/:slug/:page? — resolves the slug, then renders the site. */
+/** Public route: /w/:slug/:page?: resolves the slug, then renders the site. */
 export default function SiteView() {
   const { slug, "*": rest } = useParams();
   const { backend } = useApp();

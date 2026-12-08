@@ -203,7 +203,7 @@ function PartyModal({ onClose }) {
       <Button variant="ghost" onClick={() => save(true)} disabled={!valid || busy}>Save & add another</Button>
       <Button onClick={() => save(false)} disabled={!valid || busy}>Save</Button>
     </>}>
-      <Field label="Household name" hint="Optional — e.g. “The Garcia Family”. Defaults to the first guest's name.">
+      <Field label="Household name" hint="Optional, e.g. “The Garcia Family”. Defaults to the first guest's name.">
         <input value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <h3 className="mt">People</h3>

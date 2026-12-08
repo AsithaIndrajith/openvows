@@ -217,10 +217,10 @@ describe("guest website", () => {
 
     const groups = screen.getAllByRole("radiogroup");
     expect(groups).toHaveLength(4);
-    await user.click(within(screen.getByRole("radiogroup", { name: "Tom Hart — Ceremony" })).getByLabelText(/accepts/));
-    await user.click(within(screen.getByRole("radiogroup", { name: "Tom Hart — Reception" })).getByLabelText(/accepts/));
-    await user.click(within(screen.getByRole("radiogroup", { name: "Joan Hart — Ceremony" })).getByLabelText(/declines/));
-    await user.click(within(screen.getByRole("radiogroup", { name: "Joan Hart — Reception" })).getByLabelText(/declines/));
+    await user.click(within(screen.getByRole("radiogroup", { name: "Tom Hart, Ceremony" })).getByLabelText(/accepts/));
+    await user.click(within(screen.getByRole("radiogroup", { name: "Tom Hart, Reception" })).getByLabelText(/accepts/));
+    await user.click(within(screen.getByRole("radiogroup", { name: "Joan Hart, Ceremony" })).getByLabelText(/declines/));
+    await user.click(within(screen.getByRole("radiogroup", { name: "Joan Hart, Reception" })).getByLabelText(/declines/));
     await user.selectOptions(screen.getByLabelText("Meal for Tom"), "Fish");
     await user.click(screen.getByLabelText("I'm bringing a guest"));
     await user.type(screen.getByLabelText("Guest's full name"), "Pat Doe");
@@ -269,7 +269,7 @@ describe("guest website", () => {
     expect(await screen.findByText("Thank you, Tom! ♡")).toBeInTheDocument();
     const closes = screen.getAllByRole("button", { name: "Close" });
     await user.click(closes[closes.length - 1]);
-    expect(await screen.findByText("Already purchased — thank you!")).toBeInTheDocument();
+    expect(await screen.findByText("Already purchased, thank you!")).toBeInTheDocument();
   });
 
   it("opens straight into the form from a personal RSVP link", async () => {

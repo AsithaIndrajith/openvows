@@ -22,11 +22,11 @@ export default function Landing() {
         <p className="eyebrow">Free & open source · every feature, for everyone</p>
         <h1>Plan the whole wedding<br />in one place.</h1>
         <p className="lead">
-          A wedding website, guest list, RSVPs, seating chart, registry and planning tools — with no premium tier,
+          A wedding website, guest list, RSVPs, seating chart, registry and planning tools, with no premium tier,
           no ads and no paywall. Host it yourself on Firebase's free plan.
         </p>
         <div className="hero-actions">
-          <Link className="btn btn-primary btn-lg" to="/app/new">Start planning — it's free</Link>
+          <Link className="btn btn-primary btn-lg" to="/app/new">Start planning, it's free</Link>
           <a className="btn btn-ghost btn-lg" href="https://github.com/AsithaIndrajith/openvows" target="_blank" rel="noreferrer">
             View the source
           </a>

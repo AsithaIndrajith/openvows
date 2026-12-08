@@ -92,7 +92,7 @@ export default function Rsvp() {
                     {events.map((e) => {
                       const yes = members.filter((g) => eventStatus(g, e.id, invite) === "yes").length;
                       const invited = (p.eventIds || []).includes(e.id);
-                      return <td key={e.id} className="hide-sm">{invited ? `${yes}/${members.length}` : <span className="muted">—</span>}</td>;
+                      return <td key={e.id} className="hide-sm">{invited ? `${yes}/${members.length}` : <span className="muted">-</span>}</td>;
                     })}
                     <td>{invite?.respondedAt ? <Badge tone="success">{new Date(invite.respondedAt).toLocaleDateString()}</Badge> : <Badge tone="warn">Waiting</Badge>}</td>
                     <td className="row-actions">{editable && invite && <IconButton icon="edit" label={`Edit RSVP for ${p.name}`} onClick={() => setEditing({ party: p, invite, members })} />}</td>
