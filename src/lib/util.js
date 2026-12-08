@@ -48,10 +48,17 @@ export const passwordHash = (wid, password) => hashKey("pw", wid, password);
 
 export const fullName = (g) => [g?.firstName, g?.lastName].filter(Boolean).join(" ").trim() || "Unnamed guest";
 
+const TITLES = new Set(["mr", "mrs", "ms", "miss", "mx", "dr", "prof", "rev", "sir", "madam"]);
+
+/** Up to two initials, skipping titles (Mr., Mrs., Dr.) and bracketed notes like "(Bride)". */
 export function initials(name = "") {
-  return name
+  const words = name
+    .replace(/\([^)]*\)/g, " ")
     .split(/[\s&]+/)
-    .filter(Boolean)
+    .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ""))
+    .filter(Boolean);
+  const named = words.filter((w) => !TITLES.has(w.toLowerCase()));
+  return (named.length ? named : words)
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join("");

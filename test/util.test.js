@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, guestsFromCSV, nameLookupKey, normalizeName, parseCSV, slugify, toCSV, SLUG_RE, fullName } from "../src/lib/util.js";
+import { daysUntil, guestsFromCSV, nameLookupKey, normalizeName, parseCSV, slugify, toCSV, SLUG_RE, fullName, initials } from "../src/lib/util.js";
 
 describe("CSV", () => {
   it("round-trips quotes, commas and newlines", () => {
@@ -53,4 +53,15 @@ describe("dates", () => {
     expect(daysUntil("2027-01-01", new Date(2027, 0, 1, 8))).toBe(0);
     expect(daysUntil("", new Date())).toBe(null);
   });
+});
+
+it("initials skip titles and bracketed notes", () => {
+  expect(initials("Tom Hart")).toBe("TH");
+  expect(initials("Mr. Sandakelum (Bride)")).toBe("S");
+  expect(initials("Kanishka (Bride)")).toBe("K");
+  expect(initials("Mrs. Prema Dassanayake's Husband (Bride)")).toBe("PD");
+  expect(initials("Mr. Harshana Sir (Bride)")).toBe("H");
+  expect(initials("Shehani & Asitha")).toBe("SA");
+  expect(initials("Mr.")).toBe("M");
+  expect(initials("")).toBe("");
 });
