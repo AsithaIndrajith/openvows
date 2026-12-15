@@ -1,0 +1,80 @@
+# Tests every push and pull request. Pushes to main are then built and
+# deployed to Firebase (Hosting, Firestore rules and indexes).
+#
+# Repository secrets this needs (Settings > Secrets and variables > Actions):
+#   FIREBASE_SERVICE_ACCOUNT   JSON key of a service account with deploy rights
+#   VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
+#   VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID,
+#   VITE_FIREBASE_APP_ID       the web app config, same values as in .env
+#   VITE_AI_API_KEY            optional; leave unset to hide the copilot
+# Optional repository variables: VITE_AI_BASE_URL, VITE_AI_MODEL,
+#   VITE_AI_REASONING_EFFORT, VITE_AI_DAILY_LIMIT
+
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+      VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+      VITE_AI_API_KEY: ${{ secrets.VITE_AI_API_KEY }}
+      VITE_AI_BASE_URL: ${{ vars.VITE_AI_BASE_URL }}
+      VITE_AI_MODEL: ${{ vars.VITE_AI_MODEL }}
+      VITE_AI_REASONING_EFFORT: ${{ vars.VITE_AI_REASONING_EFFORT }}
+      VITE_AI_DAILY_LIMIT: ${{ vars.VITE_AI_DAILY_LIMIT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check the Firebase config is set
+        run: |
+          for v in VITE_FIREBASE_API_KEY VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v is not set"; exit 1; fi
+          done
+      - name: Write service account key
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then echo "::error::Secret FIREBASE_SERVICE_ACCOUNT is not set"; exit 1; fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      # firebase.json's predeploy runs `npm run build` with the env above.
+      - name: Deploy to Firebase
+        run: npx --yes firebase-tools@14 deploy --only hosting,firestore --non-interactive --project "$VITE_FIREBASE_PROJECT_ID"
+      - name: Remove service account key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
