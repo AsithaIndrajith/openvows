@@ -69,7 +69,7 @@ export default function SiteRenderer({ site, wid, page, setPage, preview, search
       <footer className="site-foot">
         <span className="script">{names}</span>
         <span>{formatDate(site.date)}{site.location && ` · ${site.location}`}</span>
-        <small>Made with OpenVows · free & open source</small>
+        <small>Made with OpenVows</small>
       </footer>
     </div>
   );

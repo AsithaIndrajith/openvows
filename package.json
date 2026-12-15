@@ -1,7 +1,7 @@
 {
   "name": "openvows",
   "version": "0.1.0",
-  "description": "Open-source, free wedding website and planning platform on Firebase.",
+  "description": "Free, source-available wedding website and planning platform on Firebase.",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,7 +18,7 @@
     "deploy:hosting": "firebase deploy --only hosting",
     "deploy:rules": "firebase deploy --only firestore:rules"
   },
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "dependencies": {
     "firebase": "^12.19.0",
     "react": "^19.3.1",

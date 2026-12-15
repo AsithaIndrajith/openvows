@@ -1,6 +1,6 @@
 # OpenVows
 
-**A free, open-source wedding website and planner.** Every feature — seating
+**A free, source-available wedding website and planner.** Every feature — seating
 chart, RSVPs, registry, collaborators — is free for everyone. It runs on
 Firebase's free Spark plan, so you can host your own copy for nothing.
 
@@ -134,6 +134,27 @@ computers).
    Your site is live at `https://<project-id>.web.app`. If you add a custom domain,
    also add it under **Authentication → Settings → Authorized domains**.
 
+### Automatic deploys (GitHub Actions)
+
+`.github/workflows/deploy.yml` runs the tests on every push and pull request,
+and deploys to Firebase after each push to `main`. To turn it on:
+
+1. In Google Cloud console (same project) go to **IAM & Admin → Service
+   accounts → Create service account**, give it the **Firebase Admin** role,
+   then **Keys → Add key → JSON** and download the file.
+2. In GitHub go to **Settings → Secrets and variables → Actions** and add
+   these repository secrets:
+   - `FIREBASE_SERVICE_ACCOUNT`: the whole JSON key file.
+   - `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
+     `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`,
+     `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`: same as `.env`.
+   - `VITE_AI_API_KEY` (optional): leave it out to hide the copilot.
+3. Optionally add **variables** (same page, Variables tab) for
+   `VITE_AI_BASE_URL`, `VITE_AI_MODEL`, `VITE_AI_REASONING_EFFORT` and
+   `VITE_AI_DAILY_LIMIT`.
+
+Delete the downloaded key file once it is saved in GitHub.
+
 ### Why no Cloud Storage or Cloud Functions?
 
 Both now require the paid Blaze plan. To stay free:
@@ -205,4 +226,10 @@ test/                Vitest suites; test/rules/ runs against the emulator
 
 ## Licence
 
-MIT
+[PolyForm Noncommercial 1.0.0](LICENSE). You may use, copy, change and share
+OpenVows for any noncommercial purpose: your own wedding, a friend's, study,
+or a charity or school. You may not sell it, sell access to it, or use it to
+run a paid service. For commercial use, ask the author for a separate licence.
+
+Copies published before this licence was added were under the MIT licence;
+those copies keep it.

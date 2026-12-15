@@ -19,7 +19,7 @@ export default function Landing() {
     <div className="landing">
       <TopNav />
       <section className="hero">
-        <p className="eyebrow">Free & open source · every feature, for everyone</p>
+        <p className="eyebrow">Free · every feature, for everyone</p>
         <h1>Plan the whole wedding<br />in one place.</h1>
         <p className="lead">
           A wedding website, guest list, RSVPs, seating chart, registry and planning tools, with no premium tier,
