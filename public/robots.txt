@@ -1,0 +1,10 @@
+# The home page is public. Couples' wedding sites (/w/), the planner (/app)
+# and invite links (/join) are private to the people who have the link.
+User-agent: *
+Allow: /$
+Disallow: /w/
+Disallow: /app
+Disallow: /join/
+Disallow: /404
+
+Sitemap: https://openvows.web.app/sitemap.xml
